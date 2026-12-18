@@ -1,0 +1,8 @@
+{
+  "name": "jobpilot-ai",
+  "private": true,
+  "packageManager": "pnpm@10.31.0",
+  "engines": {
+    "node": "24.22.1"
+  }
+}

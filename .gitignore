@@ -1,0 +1,27 @@
+# Local configuration and private files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/private/
+
+# Local development notes
+/AGENTS.md
+/ARCHITECTURE.md
+/DECISIONS.md
+/PROJECT_CONTEXT.md
+/ROADMAP.md
+/TASKS.md
+
+# Dependencies and generated files
+node_modules/
+.pnpm-store/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+*.log
+
+# macOS
+.DS_Store
