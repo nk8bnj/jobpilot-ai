@@ -26,6 +26,19 @@ pnpm --filter @jobpilot/api dev
 
 Во втором терминале выполни `curl -i http://127.0.0.1:3000/health`. Ожидается HTTP 200 и `{"status":"ok"}`. Этот маршрут проверяет доступность API. База данных пока не требуется. Для остановки сервера нажми Ctrl+C.
 
+## Локальная PostgreSQL
+
+Понадобится Docker Compose. Перед первым запуском из корня проекта скопируй `.env.example` в `.env`, если файла ещё нет. Укажи в `POSTGRES_PASSWORD` уникальный локальный пароль. Его можно сгенерировать командой `openssl rand -hex 24`.
+
+```sh
+docker compose --env-file .env -f infrastructure/compose.yaml up -d --wait
+docker compose --env-file .env -f infrastructure/compose.yaml ps
+```
+
+Дождись статуса `healthy`. PostgreSQL 17 доступна на `127.0.0.1:5433`. Если порт занят, измени `POSTGRES_PORT` в `.env` и повтори запуск. Внутри контейнера используется порт 5432.
+
+Чтобы остановить базу, выполни `docker compose --env-file .env -f infrastructure/compose.yaml stop`. Данные хранятся в томе `jobpilot-ai_postgres_data`. Команда `down -v` удалит том вместе с данными. Имя базы, пользователя и пароль образ применяет при первой инициализации пустого тома.
+
 ## Проверки
 
 ```sh
