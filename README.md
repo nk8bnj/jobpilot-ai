@@ -23,6 +23,7 @@ pnpm --version
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm --filter @jobpilot/api db:generate
 pnpm --filter @jobpilot/api dev
 ```
 
@@ -43,9 +44,15 @@ docker compose --env-file .env -f infrastructure/compose.yaml ps
 
 Чтобы остановить базу, выполни `docker compose --env-file .env -f infrastructure/compose.yaml stop`. Данные хранятся в томе `jobpilot-ai_postgres_data`. Команда `down -v` удалит том вместе с данными. Имя базы, пользователя и пароль образ применяет при первой инициализации пустого тома.
 
+## Prisma
+
+После установки зависимостей и изменений в `apps/api/prisma/schema.prisma` запускай `pnpm --filter @jobpilot/api db:generate`. Команда создаёт TypeScript-клиент в `apps/api/generated/prisma` и не меняет базу. Для загрузки конфигурации нужен заполненный `.env`.
+
+Чтобы применить сохранённые миграции к локальной базе разработки, запусти PostgreSQL и выполни `pnpm --filter @jobpilot/api db:migrate`. Первая миграция создаёт таблицы users, profiles и resumes. API подключается при первом запросе к базе. Маршрут `/health` проверяет только доступность HTTP-сервера.
+
 ## Проверки
 
-Jest задаёт `NODE_ENV=test` и вымышленные параметры в `apps/api/test/setup-env.ts`. В этом режиме API пропускает корневой `.env`. Отдельная база для текущих тестов не нужна.
+Сначала сгенерируй клиент Prisma. Jest задаёт `NODE_ENV=test` и читает вымышленные настройки из `apps/api/test/postgres.env`. В этом режиме API пропускает корневой `.env`. Обычные тесты работают без базы.
 
 ```sh
 pnpm --filter @jobpilot/api typecheck
@@ -53,6 +60,8 @@ pnpm --filter @jobpilot/api lint
 pnpm --filter @jobpilot/api format:check
 pnpm --filter @jobpilot/api test
 ```
+
+Для интеграционной проверки выполни `pnpm --filter @jobpilot/api test:db`. Нужны Docker, оболочка sh и свободный порт 5434. Скрипт создаёт временный PostgreSQL, применяет миграции, запускает Jest с поддержкой VM Modules для Prisma и останавливает контейнер с автоматическим удалением. В `test/postgres.env` допустимы только вымышленные значения.
 
 ## Локальные данные
 
