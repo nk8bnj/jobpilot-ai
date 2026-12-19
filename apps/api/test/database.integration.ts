@@ -1,3 +1,4 @@
+import { CandidateService } from '../src/modules/candidate/candidate.service';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
@@ -30,6 +31,59 @@ it('reads the saved profile and resume', async () => {
     await expect(
       db.resume.create({ data: { userId: user.id, version: 1, text } }),
     ).rejects.toMatchObject({ code: 'P2002' });
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('keeps a single demo profile and resume across restarts and isolates owners', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const candidates = app.get(CandidateService);
+    const owner = '79d5c462-b998-4c0b-889d-f44720a1d931';
+    const saved = await candidates.read(owner);
+    expect(saved.profile).toMatchObject({
+      version: 1,
+      settings: {
+        skills: ['React', 'TypeScript'],
+        remoteOnly: true,
+        country: 'UA',
+      },
+    });
+    expect(saved.resume).toMatchObject({
+      version: 1,
+      text: expect.stringContaining('React and TypeScript'),
+    });
+
+    const other = await db.user.create({ data: {} });
+    expect(await candidates.read(other.id)).toEqual({
+      profile: null,
+      resume: null,
+    });
+    const input = {
+      settings: { skills: ['Vue'], remoteOnly: false, country: 'PL' },
+      resume: 'Example Vue developer',
+    };
+    await expect(
+      candidates.save(other.id, { ...input, userId: owner }),
+    ).rejects.toThrow();
+    await candidates.save(other.id, input);
+    await candidates.save(other.id, { ...input, resume: 'Updated example' });
+    const updated = await candidates.read(other.id);
+    expect(updated.profile).toMatchObject({
+      userId: other.id,
+      version: 1,
+      settings: input.settings,
+    });
+    expect(updated.resume).toMatchObject({
+      userId: other.id,
+      version: 2,
+      text: 'Updated example',
+    });
+    expect(await candidates.read(owner)).toEqual(saved);
   } finally {
     await app.close();
   }

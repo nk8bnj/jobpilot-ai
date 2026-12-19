@@ -21,6 +21,6 @@ function datasourceUrl() {
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  migrations: { path: 'prisma/migrations', seed: 'ts-node prisma/seed.ts' },
   datasource: { url: datasourceUrl() },
 });
