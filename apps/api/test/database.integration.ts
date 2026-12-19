@@ -1,3 +1,5 @@
+import { readLocalJobs } from '../src/modules/sources/local-source';
+import { localJobs } from './fixtures/jobs';
 import { CandidateService } from '../src/modules/candidate/candidate.service';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
@@ -84,6 +86,28 @@ it('keeps a single demo profile and resume across restarts and isolates owners',
       text: 'Updated example',
     });
     expect(await candidates.read(owner)).toEqual(saved);
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('stores local jobs with their original URLs and missing values', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const { jobs } = readLocalJobs(localJobs);
+    const [a, , , c] = jobs;
+    for (const job of [a, c]) {
+      const { id } = await db.job.create({ data: job });
+      const saved = await db.job.findUniqueOrThrow({ where: { id } });
+      expect(saved).toMatchObject({
+        ...job,
+        externalId: job.externalId ?? null,
+        monthlySalaryUsd: job.monthlySalaryUsd ?? null,
+      });
+    }
   } finally {
     await app.close();
   }
