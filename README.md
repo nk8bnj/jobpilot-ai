@@ -11,14 +11,29 @@ nvm install
 nvm use
 node --version
 pnpm --version
-pnpm list -r --depth -1
 ```
 
 Ожидаемые версии — Node.js v24.22.1 и pnpm 10.31.0. nvm читает версию Node.js из `.nvmrc`, а `package.json` указывает версии обоих инструментов. Если pnpm ещё не установлен, после выбора Node.js выполни `npm install --global pnpm@10.31.0`.
 
-## Структура
+## Запуск API
 
-Сейчас в workspace есть только корневой пакет. В `pnpm-workspace.yaml` указаны пути для будущих приложений в `apps/*` и общих библиотек в `packages/*`. Первым приложением станет `apps/api`. Устанавливать зависимости и запускать сервер пока не требуется.
+Из корня проекта установи зависимости по зафиксированным версиям и запусти NestJS из `apps/api` в режиме разработки.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @jobpilot/api dev
+```
+
+Во втором терминале выполни `curl -i http://127.0.0.1:3000/health`. Ожидается HTTP 200 и `{"status":"ok"}`. Этот маршрут проверяет доступность API. База данных пока не требуется. Для остановки сервера нажми Ctrl+C.
+
+## Проверки
+
+```sh
+pnpm --filter @jobpilot/api typecheck
+pnpm --filter @jobpilot/api lint
+pnpm --filter @jobpilot/api format:check
+pnpm --filter @jobpilot/api test
+```
 
 ## Локальные данные
 
