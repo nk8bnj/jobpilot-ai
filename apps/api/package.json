@@ -8,6 +8,7 @@
     "format:check": "prettier --check src test",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
     "test:db": "sh test/database.sh",
     "test": "jest --runInBand"
   },
