@@ -3,11 +3,13 @@ import { ConfigModule } from '@nestjs/config';
 import { resolve } from 'node:path';
 import { validateEnv } from './config/env.schema';
 import { CandidateModule } from './modules/candidate/candidate.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { HealthController } from './health.controller';
 
 @Module({
   imports: [
     CandidateModule,
+    JobsModule,
     ConfigModule.forRoot({
       envFilePath: resolve(__dirname, '../../../.env'),
       ignoreEnvFile: process.env.NODE_ENV === 'test',

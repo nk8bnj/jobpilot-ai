@@ -1,3 +1,4 @@
+import { JobsService } from '../src/modules/jobs/jobs.service';
 import { readLocalJobs } from '../src/modules/sources/local-source';
 import { localJobs } from './fixtures/jobs';
 import { CandidateService } from '../src/modules/candidate/candidate.service';
@@ -91,23 +92,78 @@ it('keeps a single demo profile and resume across restarts and isolates owners',
   }
 }, 30000);
 
-it('stores local jobs with their original URLs and missing values', async () => {
+it('imports five jobs twice and keeps four original records', async () => {
   const app = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
   try {
     const db = app.get(PrismaService);
+    const service = app.get(JobsService);
     const { jobs } = readLocalJobs(localJobs);
     const [a, , , c] = jobs;
+    expect(await service.importJobs(jobs)).toEqual({
+      inserted: 4,
+      duplicates: 1,
+    });
+    expect(await service.importJobs(jobs)).toEqual({
+      inserted: 0,
+      duplicates: 5,
+    });
+    expect(await db.job.count({ where: { source: 'local' } })).toBe(4);
+
+    expect(
+      await service.importJobs([
+        { ...a, originalUrl: 'https://example.org/new-location' },
+        {
+          ...c,
+          originalUrl: 'https://EXAMPLE.org/jobs/c?utm_source=test#about',
+        },
+      ]),
+    ).toEqual({ inserted: 0, duplicates: 2 });
+
     for (const job of [a, c]) {
-      const { id } = await db.job.create({ data: job });
-      const saved = await db.job.findUniqueOrThrow({ where: { id } });
+      const saved = await db.job.findFirstOrThrow({
+        where: { source: job.source, originalUrl: job.originalUrl },
+      });
       expect(saved).toMatchObject({
         ...job,
         externalId: job.externalId ?? null,
         monthlySalaryUsd: job.monthlySalaryUsd ?? null,
       });
     }
+    expect(
+      await service.importJobs([
+        { ...a, externalId: 'another-id' },
+        { ...c, originalUrl: c.originalUrl + '?id=2' },
+        { ...a, source: 'other' },
+        { ...c, source: 'other' },
+      ]),
+    ).toEqual({ inserted: 4, duplicates: 0 });
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('prevents duplicates during concurrent imports', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const service = app.get(JobsService);
+    const jobs = readLocalJobs(localJobs).jobs.map((job) => ({
+      ...job,
+      source: 'concurrent',
+    }));
+    const results = await Promise.all([
+      service.importJobs(jobs),
+      service.importJobs(jobs),
+    ]);
+    expect(results[0].inserted + results[1].inserted).toBe(4);
+    expect(
+      await app
+        .get(PrismaService)
+        .job.count({ where: { source: 'concurrent' } }),
+    ).toBe(4);
   } finally {
     await app.close();
   }
