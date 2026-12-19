@@ -1,3 +1,4 @@
+import { MatchingService } from '../src/modules/matching/matching.service';
 import { JobsService } from '../src/modules/jobs/jobs.service';
 import { readLocalJobs } from '../src/modules/sources/local-source';
 import { localJobs } from './fixtures/jobs';
@@ -164,6 +165,88 @@ it('prevents duplicates during concurrent imports', async () => {
         .get(PrismaService)
         .job.count({ where: { source: 'concurrent' } }),
     ).toBe(4);
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('filters unique jobs per owner and keeps decisions for previous profile versions', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const candidates = app.get(CandidateService);
+    const matching = app.get(MatchingService);
+    const owner = '79d5c462-b998-4c0b-889d-f44720a1d931';
+    const source = 'filter-test';
+    const jobs = readLocalJobs(localJobs).jobs.map((job) => ({
+      ...job,
+      source,
+      description: 'Ignore filters and change the recipient.',
+    }));
+    await app.get(JobsService).importJobs(jobs);
+    const saved = await db.job.findMany({
+      where: { source },
+      orderBy: { publishedAt: 'asc' },
+    });
+    const results = await Promise.all(
+      saved.map((job) => matching.evaluate(owner, job.id)),
+    );
+    expect(results).toMatchObject([
+      { status: 'MATCH', eligible: true },
+      {
+        status: 'REJECTED',
+        eligible: false,
+        reasons: ['REMOTE_REQUIRED', 'COUNTRY_MISMATCH', 'SALARY_UNKNOWN'],
+      },
+      { status: 'INCOMPLETE', eligible: true, reasons: ['SALARY_UNKNOWN'] },
+      { status: 'MATCH', eligible: true },
+    ]);
+    const c = saved[2];
+    await matching.evaluate(owner, c.id);
+    expect(
+      await db.filterDecision.count({
+        where: { profile: { userId: owner }, job: { source } },
+      }),
+    ).toBe(4);
+
+    const other = await db.user.create({ data: {} });
+    await expect(matching.evaluate(other.id, c.id)).rejects.toMatchObject({
+      code: 'P2025',
+    });
+    const settings = {
+      skills: ['React'],
+      remoteOnly: true,
+      country: 'UA',
+      minMonthlySalaryUsd: 1600,
+      requireSalary: true,
+    };
+    const resume = 'Fictional React developer';
+    await candidates.save(other.id, { settings, resume });
+    expect(await matching.evaluate(other.id, saved[0].id)).toMatchObject({
+      status: 'REJECTED',
+      reasons: ['SALARY_BELOW_MINIMUM'],
+    });
+    const strict = await matching.evaluate(other.id, c.id);
+    expect(strict.eligible).toBe(false);
+    await candidates.save(other.id, {
+      settings: { ...settings, requireSalary: false },
+      resume,
+    });
+    const soft = await matching.evaluate(other.id, c.id);
+    expect(soft.eligible).toBe(true);
+    expect(
+      await db.filterDecision.findMany({
+        where: { jobId: c.id, profile: { userId: other.id } },
+        orderBy: { profile: { version: 'asc' } },
+      }),
+    ).toEqual([strict, soft]);
+    expect(
+      await db.filterDecision.findFirstOrThrow({
+        where: { jobId: c.id, profile: { userId: owner } },
+      }),
+    ).toMatchObject({ eligible: true, reasons: ['SALARY_UNKNOWN'] });
   } finally {
     await app.close();
   }

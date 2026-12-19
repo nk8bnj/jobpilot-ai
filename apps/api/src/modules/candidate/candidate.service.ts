@@ -2,13 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { PrismaService } from '../../database/prisma.service';
+import { profileSettingsSchema } from './profile-settings';
 
 const candidateSchema = z.strictObject({
-  settings: z.strictObject({
-    skills: z.array(z.string().trim().min(1)),
-    remoteOnly: z.boolean(),
-    country: z.string().trim().length(2).toUpperCase(),
-  }),
+  settings: profileSettingsSchema,
   resume: z.string().trim().min(1),
 });
 
