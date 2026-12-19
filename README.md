@@ -17,6 +17,8 @@ pnpm --version
 
 ## Запуск API
 
+Перед первым запуском скопируй `.env.example` в корневой `.env`, если файла ещё нет. Укажи в `POSTGRES_PASSWORD` уникальный локальный пароль. Его можно сгенерировать командой `openssl rand -hex 24`.
+
 Из корня проекта установи зависимости по зафиксированным версиям и запусти NestJS из `apps/api` в режиме разработки.
 
 ```sh
@@ -24,11 +26,13 @@ pnpm install --frozen-lockfile
 pnpm --filter @jobpilot/api dev
 ```
 
-Во втором терминале выполни `curl -i http://127.0.0.1:3000/health`. Ожидается HTTP 200 и `{"status":"ok"}`. Этот маршрут проверяет доступность API. База данных пока не требуется. Для остановки сервера нажми Ctrl+C.
+Во втором терминале выполни `curl -i http://127.0.0.1:3000/health`. Ожидается HTTP 200 и `{"status":"ok"}`. Если изменил `API_PORT`, подставь его вместо 3000. Для остановки сервера нажми Ctrl+C.
+
+При запуске NestJS проверяет `POSTGRES_DB`, `POSTGRES_USER` и `POSTGRES_PASSWORD`. Запущенная база для проверки `/health` пока не нужна. По умолчанию `NODE_ENV=development`, `API_PORT=3000`, `POSTGRES_PORT=5433`. Переменные процесса имеют приоритет над файлом. После изменения файла перезапусти API.
 
 ## Локальная PostgreSQL
 
-Понадобится Docker Compose. Перед первым запуском из корня проекта скопируй `.env.example` в `.env`, если файла ещё нет. Укажи в `POSTGRES_PASSWORD` уникальный локальный пароль. Его можно сгенерировать командой `openssl rand -hex 24`.
+Docker Compose использует тот же корневой `.env`, что и API.
 
 ```sh
 docker compose --env-file .env -f infrastructure/compose.yaml up -d --wait
@@ -40,6 +44,8 @@ docker compose --env-file .env -f infrastructure/compose.yaml ps
 Чтобы остановить базу, выполни `docker compose --env-file .env -f infrastructure/compose.yaml stop`. Данные хранятся в томе `jobpilot-ai_postgres_data`. Команда `down -v` удалит том вместе с данными. Имя базы, пользователя и пароль образ применяет при первой инициализации пустого тома.
 
 ## Проверки
+
+Jest задаёт `NODE_ENV=test` и вымышленные параметры в `apps/api/test/setup-env.ts`. В этом режиме API пропускает корневой `.env`. Отдельная база для текущих тестов не нужна.
 
 ```sh
 pnpm --filter @jobpilot/api typecheck
