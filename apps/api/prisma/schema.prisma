@@ -32,12 +32,13 @@ model Profile {
 }
 
 model Resume {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  version   Int      @default(1)
+  matches   JobMatch[]
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  version   Int        @default(1)
   text      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([userId, version])
   @@map("resumes")
@@ -78,6 +79,7 @@ enum FilterStatus {
 }
 
 model FilterDecision {
+  matches     JobMatch[]
   profileId   String       @map("profile_id") @db.Uuid
   jobId       String       @map("job_id") @db.Uuid
   profile     Profile      @relation(fields: [profileId], references: [id], onDelete: Restrict)
@@ -89,4 +91,28 @@ model FilterDecision {
 
   @@id([profileId, jobId])
   @@map("filter_decisions")
+}
+
+enum AnalysisError {
+  INVALID_JSON
+  INVALID_RESPONSE
+}
+
+model JobMatch {
+  id           String         @id @default(uuid()) @db.Uuid
+  profileId    String         @map("profile_id") @db.Uuid
+  jobId        String         @map("job_id") @db.Uuid
+  resumeId     String         @map("resume_id") @db.Uuid
+  rulesVersion String         @map("rules_version")
+  decision     FilterDecision @relation(fields: [profileId, jobId], references: [profileId, jobId], onDelete: Restrict)
+  resume       Resume         @relation(fields: [resumeId], references: [id], onDelete: Restrict)
+  score        Int?
+  matches      String[]       @default([])
+  gaps         String[]       @default([])
+  unknowns     String[]       @default([])
+  error        AnalysisError?
+  evaluatedAt  DateTime       @updatedAt @map("evaluated_at") @db.Timestamptz(3)
+
+  @@unique([profileId, jobId, resumeId, rulesVersion], name: "analysisKey")
+  @@map("job_matches")
 }
