@@ -3,8 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
 import { CandidateService } from '../src/modules/candidate/candidate.service';
-
-const id = '79d5c462-b998-4c0b-889d-f44720a1d931';
+import { demoOwnerId as id } from '../src/modules/candidate/demo-owner';
 
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule, {
