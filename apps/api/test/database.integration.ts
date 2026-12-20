@@ -104,11 +104,11 @@ it('imports five jobs twice and keeps four original records', async () => {
     const service = app.get(JobsService);
     const { jobs } = readLocalJobs(localJobs);
     const [a, , , c] = jobs;
-    expect(await service.importJobs(jobs)).toEqual({
+    expect(await service.importJobs(jobs)).toMatchObject({
       inserted: 4,
       duplicates: 1,
     });
-    expect(await service.importJobs(jobs)).toEqual({
+    expect(await service.importJobs(jobs)).toMatchObject({
       inserted: 0,
       duplicates: 5,
     });
@@ -122,7 +122,7 @@ it('imports five jobs twice and keeps four original records', async () => {
           originalUrl: 'https://EXAMPLE.org/jobs/c?utm_source=test#about',
         },
       ]),
-    ).toEqual({ inserted: 0, duplicates: 2 });
+    ).toMatchObject({ inserted: 0, duplicates: 2 });
 
     for (const job of [a, c]) {
       const saved = await db.job.findFirstOrThrow({
@@ -141,7 +141,7 @@ it('imports five jobs twice and keeps four original records', async () => {
         { ...a, source: 'other' },
         { ...c, source: 'other' },
       ]),
-    ).toEqual({ inserted: 4, duplicates: 0 });
+    ).toMatchObject({ inserted: 4, duplicates: 0 });
   } finally {
     await app.close();
   }

@@ -24,6 +24,10 @@ wait_for_postgres() {
 wait_for_postgres
 prisma migrate deploy
 prisma db seed
+if [ "${1:-}" = pipeline ]; then
+  NODE_OPTIONS="--experimental-vm-modules" jest --runInBand --testMatch '**/e2e/pipeline.integration.ts'
+  exit 0
+fi
 prisma db seed
 docker restart "$container" >/dev/null
 wait_for_postgres

@@ -8,8 +8,9 @@
     "format:check": "prettier --check src test",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
+    "pipeline:local": "ts-node src/local-pipeline.ts",
     "db:seed": "prisma db seed",
-    "test:db": "sh test/database.sh",
+    "test:db": "sh test/database.sh && sh test/database.sh pipeline",
     "test": "jest --runInBand"
   },
   "dependencies": {
