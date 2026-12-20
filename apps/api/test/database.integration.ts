@@ -1,3 +1,4 @@
+import { MockModel } from '../src/modules/ai/mock-model';
 import { MatchingService } from '../src/modules/matching/matching.service';
 import { JobsService } from '../src/modules/jobs/jobs.service';
 import { readLocalJobs } from '../src/modules/sources/local-source';
@@ -248,6 +249,98 @@ it('filters unique jobs per owner and keeps decisions for previous profile versi
       }),
     ).toMatchObject({ eligible: true, reasons: ['SALARY_UNKNOWN'] });
   } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('analyzes eligible jobs once per owner and version and retries errors only on request', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const service = app.get(MatchingService);
+    const candidates = app.get(CandidateService);
+    const model = jest.spyOn(app.get(MockModel), 'analyze');
+    const owner = '79d5c462-b998-4c0b-889d-f44720a1d931';
+    const { jobs } = readLocalJobs(localJobs);
+    await app.get(JobsService).importJobs(jobs);
+    const saved = await db.job.findMany({
+      where: {
+        source: 'local',
+        OR: jobs.map(({ externalId, originalUrl }) => ({
+          externalId: externalId ?? null,
+          originalUrl,
+        })),
+      },
+      orderBy: { publishedAt: 'asc' },
+    });
+    const run = () =>
+      Promise.all(saved.map((job) => service.analyze(owner, job.id)));
+    const first = await run();
+    expect(first).toMatchObject([
+      {
+        modelCalled: true,
+        match: { score: 100, error: null, matches: ['React', 'TypeScript'] },
+      },
+      { modelCalled: false, match: null },
+      { modelCalled: true, match: { score: 100, error: null } },
+      { modelCalled: true, match: { score: null, error: 'INVALID_JSON' } },
+    ]);
+    expect(model).toHaveBeenCalledTimes(3);
+    const second = await run();
+    expect(second.map((result) => result.match)).toEqual(
+      first.map((result) => result.match),
+    );
+    expect(model).toHaveBeenCalledTimes(3);
+
+    const [a, , , d] = saved;
+    await service.analyze(owner, a.id, { retryFailed: true });
+    expect(model).toHaveBeenCalledTimes(3);
+    model.mockReturnValueOnce(
+      JSON.stringify({ score: 80, matches: ['React'], gaps: [], unknowns: [] }),
+    );
+    const retried = await service.analyze(owner, d.id, { retryFailed: true });
+    expect(retried.match).toMatchObject({
+      id: first[3].match?.id,
+      score: 80,
+      error: null,
+    });
+    expect(model).toHaveBeenCalledTimes(4);
+
+    const other = await db.user.create({ data: {} });
+    const settings = { skills: ['React'], country: 'UA', remoteOnly: true };
+    await candidates.save(other.id, { settings, resume: 'React' });
+    const parallel = await Promise.all([
+      service.analyze(other.id, a.id),
+      service.analyze(other.id, a.id),
+    ]);
+    expect(parallel[0].match).toEqual(parallel[1].match);
+    expect(parallel[0].match?.score).toBe(50);
+    expect(model).toHaveBeenCalledTimes(5);
+    await candidates.save(other.id, {
+      settings,
+      resume: 'React and TypeScript',
+    });
+    const updated = await service.analyze(other.id, a.id);
+    expect(updated.match?.score).toBe(100);
+    expect(updated.match?.resumeId).not.toBe(parallel[0].match?.resumeId);
+    expect((await service.analyze(owner, a.id)).match).toEqual(first[0].match);
+    expect(model).toHaveBeenCalledTimes(6);
+
+    await candidates.save(other.id, {
+      settings: { ...settings, requireSalary: true },
+      resume: 'React and TypeScript',
+    });
+    model.mockReturnValueOnce('{"score":999}');
+    const invalid = await service.analyze(other.id, a.id);
+    expect(invalid.match).toMatchObject({
+      score: null,
+      error: 'INVALID_RESPONSE',
+    });
+    expect(invalid.match?.profileId).not.toBe(updated.match?.profileId);
+  } finally {
+    jest.restoreAllMocks();
     await app.close();
   }
 }, 30000);
