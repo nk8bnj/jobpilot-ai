@@ -5,6 +5,7 @@ import { validateEnv } from './config/env.schema';
 import { CandidateModule } from './modules/candidate/candidate.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { MatchingModule } from './modules/matching/matching.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -12,6 +13,7 @@ import { HealthController } from './health.controller';
     CandidateModule,
     JobsModule,
     MatchingModule,
+    NotificationsModule,
     ConfigModule.forRoot({
       envFilePath: resolve(__dirname, '../../../.env'),
       ignoreEnvFile: process.env.NODE_ENV === 'test',
