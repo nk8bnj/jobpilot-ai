@@ -10,10 +10,11 @@ datasource db {
 }
 
 model User {
-  id        String    @id @default(uuid()) @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  profiles  Profile[]
-  resumes   Resume[]
+  id            String         @id @default(uuid()) @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  profiles      Profile[]
+  resumes       Resume[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -66,6 +67,7 @@ model Job {
   city             String?
   monthlySalaryUsd Int?             @map("monthly_salary_usd")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  notifications    Notification[]
 
   @@unique([source, externalId])
   @@unique([source, fallbackUrl])
@@ -99,20 +101,41 @@ enum AnalysisError {
 }
 
 model JobMatch {
-  id           String         @id @default(uuid()) @db.Uuid
-  profileId    String         @map("profile_id") @db.Uuid
-  jobId        String         @map("job_id") @db.Uuid
-  resumeId     String         @map("resume_id") @db.Uuid
-  rulesVersion String         @map("rules_version")
-  decision     FilterDecision @relation(fields: [profileId, jobId], references: [profileId, jobId], onDelete: Restrict)
-  resume       Resume         @relation(fields: [resumeId], references: [id], onDelete: Restrict)
-  score        Int?
-  matches      String[]       @default([])
-  gaps         String[]       @default([])
-  unknowns     String[]       @default([])
-  error        AnalysisError?
-  evaluatedAt  DateTime       @updatedAt @map("evaluated_at") @db.Timestamptz(3)
+  id            String         @id @default(uuid()) @db.Uuid
+  profileId     String         @map("profile_id") @db.Uuid
+  jobId         String         @map("job_id") @db.Uuid
+  resumeId      String         @map("resume_id") @db.Uuid
+  rulesVersion  String         @map("rules_version")
+  decision      FilterDecision @relation(fields: [profileId, jobId], references: [profileId, jobId], onDelete: Restrict)
+  resume        Resume         @relation(fields: [resumeId], references: [id], onDelete: Restrict)
+  score         Int?
+  matches       String[]       @default([])
+  gaps          String[]       @default([])
+  unknowns      String[]       @default([])
+  error         AnalysisError?
+  evaluatedAt   DateTime       @updatedAt @map("evaluated_at") @db.Timestamptz(3)
+  notifications Notification[]
 
   @@unique([profileId, jobId, resumeId, rulesVersion], name: "analysisKey")
   @@map("job_matches")
+}
+
+enum NotificationChannel {
+  LOCAL
+}
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  jobId     String              @map("job_id") @db.Uuid
+  matchId   String              @map("match_id") @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  job       Job                 @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  match     JobMatch            @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  channel   NotificationChannel
+  text      String
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([userId, jobId, channel])
+  @@map("notifications")
 }
