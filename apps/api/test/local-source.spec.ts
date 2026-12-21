@@ -19,7 +19,11 @@ it('keeps all five jobs in order, including the duplicate and D', () => {
   });
   expect(jobs[1]).toEqual(jobs[0]);
   expect(jobs[2]).toMatchObject({ workMode: 'OFFICE', city: 'Warsaw' });
-  expect(jobs[3]).toMatchObject({ workMode: 'REMOTE', country: 'UA' });
+  expect(jobs[3]).toMatchObject({
+    workMode: 'REMOTE',
+    locationScope: 'RESTRICTED',
+    countries: ['UA'],
+  });
   expect(jobs[3]).not.toHaveProperty('monthlySalaryUsd');
 });
 
@@ -31,6 +35,17 @@ it('reports invalid input without dropping adjacent jobs', () => {
   ]);
   expect(jobs.map((job) => job.externalId)).toEqual(['A', 'D']);
   expect(rejected).toEqual([{ index: 1, fields: ['originalUrl'] }]);
+});
+
+it('reports the index of an invalid country in a list', () => {
+  const { rejected } = readLocalJobs([
+    {
+      ...localJobs[0],
+      locationScope: 'RESTRICTED',
+      countries: ['UA', 'ZZ'],
+    },
+  ]);
+  expect(rejected).toEqual([{ index: 0, fields: ['countries.1'] }]);
 });
 
 it('treats description as data and rejects extra control fields', () => {

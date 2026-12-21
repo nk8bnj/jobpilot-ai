@@ -6,7 +6,8 @@ const a = {
   description: 'Build dashboards with React and TypeScript.',
   publishedAt: '2026-12-18T10:00:00Z',
   workMode: 'REMOTE',
-  country: 'UA',
+  locationScope: 'RESTRICTED',
+  countries: ['UA'],
   monthlySalaryUsd: 1500,
 };
 
@@ -21,7 +22,8 @@ export const localJobs = [
     description: 'Work on React applications in our Warsaw office only.',
     publishedAt: '2026-12-18T11:00:00Z',
     workMode: 'OFFICE',
-    country: 'PL',
+    locationScope: 'RESTRICTED',
+    countries: ['PL'],
     city: 'Warsaw',
   },
   {
@@ -31,7 +33,8 @@ export const localJobs = [
     description: 'Build accessible React components with TypeScript.',
     publishedAt: '2026-12-18T12:00:00Z',
     workMode: 'REMOTE',
-    country: 'UA',
+    locationScope: 'RESTRICTED',
+    countries: ['UA'],
   },
   {
     externalId: 'D',
@@ -41,7 +44,8 @@ export const localJobs = [
     description: 'Maintain a React and TypeScript client.',
     publishedAt: '2026-12-18T13:00:00Z',
     workMode: 'REMOTE',
-    country: 'UA',
+    locationScope: 'RESTRICTED',
+    countries: ['UA'],
     monthlySalaryUsd: 1600,
   },
 ];
