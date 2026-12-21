@@ -30,11 +30,19 @@ export class MatchingService {
     });
     const job = await db.job.findUniqueOrThrow({
       where: { id: z.uuid().parse(jobId) },
-      select: { workMode: true, country: true, monthlySalaryUsd: true },
+      select: {
+        workMode: true,
+        expiresAt: true,
+        locationScope: true,
+        countries: true,
+        utcOffsets: true,
+        monthlySalaryUsd: true,
+      },
     });
     const decision = filterJob(
       profileSettingsSchema.parse(profile.settings),
       job,
+      new Date(),
     );
     const key = { profileId: profile.id, jobId };
     return db.filterDecision.upsert({

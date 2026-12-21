@@ -147,6 +147,76 @@ it('imports five jobs twice and keeps four original records', async () => {
   }
 }, 30000);
 
+it('persists single-country and multi-country jobs and reuses both rows on reimport', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const service = app.get(JobsService);
+    const source = 'mixed-formats';
+    const modern = {
+      originalUrl: 'https://example.org/jobs/multi?utm_source=first',
+      title: 'UI Engineer',
+      company: 'Example Studio',
+      description: 'Build a component library.',
+      workMode: 'REMOTE',
+      locationScope: 'RESTRICTED',
+      countries: ['UA', 'PL'],
+      utcOffsets: [2, 3, 5.75],
+      seniority: ['MID', 'SENIOR'],
+      employmentType: 'FULL_TIME',
+      sourceUpdatedAt: '2026-12-18T12:00:00+02:00',
+      expiresAt: '2027-01-18T10:00:00Z',
+    };
+    const { jobs, rejected } = readLocalJobs([localJobs[0], modern]);
+    expect(rejected).toEqual([]);
+    const batch = jobs.map((job) => ({ ...job, source }));
+    const readRows = () =>
+      db.job.findMany({ where: { source }, orderBy: { id: 'asc' } });
+
+    const first = await service.importJobs(batch);
+    expect(first).toMatchObject({ inserted: 2, duplicates: 0 });
+    const rows = await readRows();
+    expect(rows).toHaveLength(2);
+    expect(first.jobIds.slice().sort()).toEqual(rows.map((row) => row.id));
+    expect(rows.find((row) => row.externalId === 'A')).toMatchObject({
+      countries: ['UA'],
+      locationScope: 'RESTRICTED',
+      fallbackUrl: null,
+      utcOffsets: [],
+      seniority: [],
+      employmentType: null,
+      sourceUpdatedAt: null,
+      expiresAt: null,
+    });
+    expect(rows.find((row) => row.externalId === null)).toMatchObject({
+      ...modern,
+      fallbackUrl: 'https://example.org/jobs/multi',
+      publishedAt: null,
+      sourceUpdatedAt: new Date('2026-12-18T10:00:00Z'),
+      expiresAt: new Date(modern.expiresAt),
+    });
+
+    const repeat = await service.importJobs([
+      { ...batch[0], originalUrl: 'https://example.org/jobs/moved' },
+      {
+        ...batch[1],
+        originalUrl: 'https://example.org/jobs/multi?utm_source=second',
+        countries: ['DE'],
+      },
+    ]);
+    expect(repeat).toEqual({
+      inserted: 0,
+      duplicates: 2,
+      jobIds: first.jobIds,
+    });
+    expect(await readRows()).toEqual(rows);
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
 it('prevents duplicates during concurrent imports', async () => {
   const app = await Test.createTestingModule({
     imports: [AppModule],
@@ -167,6 +237,90 @@ it('prevents duplicates during concurrent imports', async () => {
         .get(PrismaService)
         .job.count({ where: { source: 'concurrent' } }),
     ).toBe(4);
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('blocks both cached and first analyses after expiry', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const matching = app.get(MatchingService);
+    const owner = '79d5c462-b998-4c0b-889d-f44720a1d931';
+    const { jobs } = readLocalJobs([localJobs[0], localJobs[3]]);
+    const { jobIds } = await app
+      .get(JobsService)
+      .importJobs(jobs.map((job) => ({ ...job, source: 'expiry-test' })));
+    expect(jobIds).toHaveLength(2);
+    await expect(matching.analyze(owner, jobIds[0])).resolves.toMatchObject({
+      modelCalled: true,
+      match: { error: null },
+    });
+    await db.job.updateMany({
+      where: { id: { in: jobIds } },
+      data: { expiresAt: new Date('2000-01-01T00:00:00Z') },
+    });
+    for (const id of jobIds) {
+      await expect(matching.analyze(owner, id)).resolves.toMatchObject({
+        decision: {
+          status: 'REJECTED',
+          eligible: false,
+          reasons: expect.arrayContaining(['JOB_EXPIRED']),
+        },
+        modelCalled: false,
+        match: null,
+      });
+    }
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('holds analysis until the owner supplies a compatible standard offset', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const owner = await app.get(PrismaService).user.create({ data: {} });
+    const candidates = app.get(CandidateService);
+    const matching = app.get(MatchingService);
+    const settings = { skills: ['React'], country: 'UA', remoteOnly: true };
+    const resume = 'Fictional React developer';
+    await candidates.save(owner.id, { settings, resume });
+    const { jobs } = readLocalJobs([
+      {
+        ...localJobs[0],
+        externalId: 'multi-offset',
+        locationScope: 'RESTRICTED',
+        countries: ['PL', 'UA'],
+        utcOffsets: [1, 2],
+      },
+    ]);
+    const {
+      jobIds: [id],
+    } = await app
+      .get(JobsService)
+      .importJobs(jobs.map((job) => ({ ...job, source: 'offset-test' })));
+    await expect(matching.analyze(owner.id, id)).resolves.toMatchObject({
+      decision: {
+        status: 'INCOMPLETE',
+        eligible: false,
+        reasons: ['TIMEZONE_UNKNOWN'],
+      },
+      match: null,
+      modelCalled: false,
+    });
+    await candidates.save(owner.id, {
+      settings: { ...settings, standardUtcOffset: 2 },
+      resume,
+    });
+    await expect(matching.evaluate(owner.id, id)).resolves.toMatchObject({
+      status: 'MATCH',
+      eligible: true,
+    });
   } finally {
     await app.close();
   }

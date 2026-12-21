@@ -51,6 +51,32 @@ enum WorkMode {
   HYBRID
 }
 
+enum LocationScope {
+  UNKNOWN
+  WORLDWIDE
+  RESTRICTED
+}
+
+enum Seniority {
+  ENTRY
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+  EXECUTIVE
+  OTHER
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  TEMPORARY
+  INTERNSHIP
+  VOLUNTEER
+  OTHER
+}
+
 model Job {
   decisions        FilterDecision[]
   id               String           @id @default(uuid()) @db.Uuid
@@ -61,10 +87,16 @@ model Job {
   title            String
   company          String
   description      String
-  publishedAt      DateTime         @map("published_at") @db.Timestamptz(3)
+  publishedAt      DateTime?        @map("published_at") @db.Timestamptz(3)
+  sourceUpdatedAt  DateTime?        @map("source_updated_at") @db.Timestamptz(3)
+  expiresAt        DateTime?        @map("expires_at") @db.Timestamptz(3)
   workMode         WorkMode?        @map("work_mode")
-  country          String?
+  locationScope    LocationScope    @default(UNKNOWN) @map("location_scope")
+  countries        String[]         @default([])
+  utcOffsets       Float[]          @default([]) @map("utc_offsets")
   city             String?
+  seniority        Seniority[]      @default([])
+  employmentType   EmploymentType?  @map("employment_type")
   monthlySalaryUsd Int?             @map("monthly_salary_usd")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   notifications    Notification[]
