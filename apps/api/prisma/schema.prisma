@@ -77,29 +77,40 @@ enum EmploymentType {
   OTHER
 }
 
+enum SalaryPeriod {
+  HOUR
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
 model Job {
-  decisions        FilterDecision[]
-  id               String           @id @default(uuid()) @db.Uuid
-  source           String
-  externalId       String?          @map("external_id")
-  fallbackUrl      String?          @map("fallback_url")
-  originalUrl      String           @map("original_url")
-  title            String
-  company          String
-  description      String
-  publishedAt      DateTime?        @map("published_at") @db.Timestamptz(3)
-  sourceUpdatedAt  DateTime?        @map("source_updated_at") @db.Timestamptz(3)
-  expiresAt        DateTime?        @map("expires_at") @db.Timestamptz(3)
-  workMode         WorkMode?        @map("work_mode")
-  locationScope    LocationScope    @default(UNKNOWN) @map("location_scope")
-  countries        String[]         @default([])
-  utcOffsets       Float[]          @default([]) @map("utc_offsets")
-  city             String?
-  seniority        Seniority[]      @default([])
-  employmentType   EmploymentType?  @map("employment_type")
-  monthlySalaryUsd Int?             @map("monthly_salary_usd")
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  notifications    Notification[]
+  decisions       FilterDecision[]
+  id              String           @id @default(uuid()) @db.Uuid
+  source          String
+  externalId      String?          @map("external_id")
+  fallbackUrl     String?          @map("fallback_url")
+  originalUrl     String           @map("original_url")
+  title           String
+  company         String
+  description     String
+  publishedAt     DateTime?        @map("published_at") @db.Timestamptz(3)
+  sourceUpdatedAt DateTime?        @map("source_updated_at") @db.Timestamptz(3)
+  expiresAt       DateTime?        @map("expires_at") @db.Timestamptz(3)
+  workMode        WorkMode?        @map("work_mode")
+  locationScope   LocationScope    @default(UNKNOWN) @map("location_scope")
+  countries       String[]         @default([])
+  utcOffsets      Float[]          @default([]) @map("utc_offsets")
+  city            String?
+  seniority       Seniority[]      @default([])
+  employmentType  EmploymentType?  @map("employment_type")
+  salaryMin       Decimal?         @map("salary_min") @db.Decimal(15, 2)
+  salaryMax       Decimal?         @map("salary_max") @db.Decimal(15, 2)
+  salaryCurrency  String?          @map("salary_currency") @db.VarChar(3)
+  salaryPeriod    SalaryPeriod?    @map("salary_period")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  notifications   Notification[]
 
   @@unique([source, externalId])
   @@unique([source, fallbackUrl])

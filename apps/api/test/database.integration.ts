@@ -128,10 +128,17 @@ it('imports five jobs twice and keeps four original records', async () => {
       const saved = await db.job.findFirstOrThrow({
         where: { source: job.source, originalUrl: job.originalUrl },
       });
-      expect(saved).toMatchObject({
+      expect({
+        ...saved,
+        salaryMin: saved.salaryMin?.toNumber() ?? null,
+        salaryMax: saved.salaryMax?.toNumber() ?? null,
+      }).toMatchObject({
         ...job,
         externalId: job.externalId ?? null,
-        monthlySalaryUsd: job.monthlySalaryUsd ?? null,
+        salaryMin: job.salaryMin ?? null,
+        salaryMax: job.salaryMax ?? null,
+        salaryPeriod: job.salaryPeriod ?? null,
+        salaryCurrency: job.salaryCurrency ?? null,
       });
     }
     expect(

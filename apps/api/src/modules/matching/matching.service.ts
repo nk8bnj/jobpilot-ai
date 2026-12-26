@@ -1,3 +1,4 @@
+import { salarySelect } from '../jobs/salary';
 import type { Prisma } from '../../../generated/prisma/client';
 import { MockModel } from '../ai/mock-model';
 import { parseAnalysis } from '../ai/analysis';
@@ -36,7 +37,7 @@ export class MatchingService {
         locationScope: true,
         countries: true,
         utcOffsets: true,
-        monthlySalaryUsd: true,
+        ...salarySelect,
       },
     });
     const decision = filterJob(

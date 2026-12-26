@@ -8,7 +8,10 @@ const a = {
   workMode: 'REMOTE',
   locationScope: 'RESTRICTED',
   countries: ['UA'],
-  monthlySalaryUsd: 1500,
+  salaryMin: 1500,
+  salaryMax: 1500,
+  salaryCurrency: 'USD',
+  salaryPeriod: 'MONTH',
 };
 
 export const localJobs = [
@@ -46,7 +49,10 @@ export const localJobs = [
     workMode: 'REMOTE',
     locationScope: 'RESTRICTED',
     countries: ['UA'],
-    monthlySalaryUsd: 1600,
+    salaryMin: 1600,
+    salaryMax: 1600,
+    salaryCurrency: 'USD',
+    salaryPeriod: 'MONTH',
   },
 ];
 

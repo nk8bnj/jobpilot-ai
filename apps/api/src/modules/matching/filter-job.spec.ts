@@ -1,6 +1,21 @@
+import { Prisma } from '../../../generated/prisma/client';
 import { profileSettingsSchema } from '../candidate/profile-settings';
 import { filterJob } from './filter-job';
 
+function monthly(min: number | null, max: number | null) {
+  return {
+    salaryMin: min === null ? null : new Prisma.Decimal(min),
+    salaryMax: max === null ? null : new Prisma.Decimal(max),
+    salaryCurrency: 'USD',
+    salaryPeriod: 'MONTH' as const,
+  };
+}
+const hiddenPay = {
+  salaryMin: null,
+  salaryMax: null,
+  salaryCurrency: null,
+  salaryPeriod: null,
+};
 const now = new Date('2026-12-21T12:00:00Z');
 const profile = {
   skills: ['React'],
@@ -14,7 +29,7 @@ const job: Parameters<typeof filterJob>[1] = {
   locationScope: 'RESTRICTED',
   countries: ['UA'],
   utcOffsets: [],
-  monthlySalaryUsd: 1500,
+  ...monthly(1500, 1500),
 };
 
 it('accepts the minimum and ignores salary thresholds when unset', () => {
@@ -29,7 +44,7 @@ it('accepts the minimum and ignores salary thresholds when unset', () => {
     country: 'ua',
   });
   expect(
-    filterJob(legacy, { ...job, workMode: 'OFFICE', monthlySalaryUsd: 1 }, now)
+    filterJob(legacy, { ...job, workMode: 'OFFICE', ...monthly(1, 1) }, now)
       .eligible,
   ).toBe(true);
 });
@@ -69,11 +84,7 @@ it('allows worldwide jobs without restrictions for a legacy profile', () => {
 
 it('holds restricted hours when the profile has no offset', () => {
   expect(
-    filterJob(
-      profile,
-      { ...job, utcOffsets: [2, 3], monthlySalaryUsd: null },
-      now,
-    ),
+    filterJob(profile, { ...job, utcOffsets: [2, 3], ...hiddenPay }, now),
   ).toEqual({
     status: 'INCOMPLETE',
     eligible: false,
@@ -146,7 +157,7 @@ it('keeps a known mismatch even with missing data', () => {
         workMode: 'HYBRID',
         locationScope: 'UNKNOWN',
         countries: [],
-        monthlySalaryUsd: 1499,
+        ...monthly(1499, 1499),
       },
       now,
     ),
@@ -180,7 +191,7 @@ it('holds jobs with unknown required conditions', () => {
 });
 
 it('allows an undisclosed salary only under the soft rule', () => {
-  const hidden = { ...job, monthlySalaryUsd: null };
+  const hidden = { ...job, ...hiddenPay };
   expect(filterJob(profile, hidden, now)).toEqual({
     status: 'INCOMPLETE',
     eligible: true,
@@ -190,3 +201,84 @@ it('allows an undisclosed salary only under the soft rule', () => {
     filterJob({ ...profile, requireSalary: true }, hidden, now).eligible,
   ).toBe(false);
 });
+
+it('checks the highest possible monthly pay against the inclusive threshold', () => {
+  for (const min of [null, 800]) {
+    expect(
+      filterJob(profile, { ...job, ...monthly(min, 1500) }, now).status,
+    ).toBe('MATCH');
+    expect(
+      filterJob(profile, { ...job, ...monthly(min, 1499.99) }, now),
+    ).toEqual({
+      status: 'REJECTED',
+      eligible: false,
+      reasons: ['SALARY_BELOW_MINIMUM'],
+    });
+  }
+});
+it('holds an open offer only when the minimum is uncertain and salary required', () => {
+  for (const requireSalary of [false, true]) {
+    const settings = { ...profile, requireSalary };
+    expect(filterJob(settings, { ...job, ...monthly(800, null) }, now)).toEqual(
+      {
+        status: 'INCOMPLETE',
+        eligible: !requireSalary,
+        reasons: ['SALARY_RANGE_INCOMPLETE'],
+      },
+    );
+    expect(
+      filterJob(settings, { ...job, ...monthly(1500, null) }, now).status,
+    ).toBe('MATCH');
+  }
+});
+it('compares annual USD without rounding up a missing cent', () => {
+  expect(
+    filterJob(
+      profile,
+      { ...job, ...monthly(10000, 17999.99), salaryPeriod: 'YEAR' },
+      now,
+    ).status,
+  ).toBe('REJECTED');
+  expect(
+    filterJob(
+      profile,
+      { ...job, ...monthly(18000, null), salaryPeriod: 'YEAR' },
+      now,
+    ).status,
+  ).toBe('MATCH');
+  expect(
+    filterJob(
+      profile,
+      { ...job, ...monthly(17999, null), salaryPeriod: 'YEAR' },
+      now,
+    ).status,
+  ).toBe('INCOMPLETE');
+});
+it.each([
+  ['EUR', 'MONTH', 'SALARY_CURRENCY_UNSUPPORTED'],
+  ['USD', 'HOUR', 'SALARY_PERIOD_UNSUPPORTED'],
+  ['USD', 'DAY', 'SALARY_PERIOD_UNSUPPORTED'],
+  ['USD', 'WEEK', 'SALARY_PERIOD_UNSUPPORTED'],
+] as const)(
+  'does not guess a monthly value for %s per %s',
+  (salaryCurrency, salaryPeriod, reason) => {
+    const offer = { ...job, salaryCurrency, salaryPeriod };
+    for (const requireSalary of [true, false]) {
+      expect(filterJob({ ...profile, requireSalary }, offer, now)).toEqual({
+        status: 'INCOMPLETE',
+        eligible: !requireSalary,
+        reasons: [reason],
+      });
+    }
+    expect(
+      filterJob(
+        { ...profile, minMonthlySalaryUsd: undefined, requireSalary: true },
+        offer,
+        now,
+      ).status,
+    ).toBe('MATCH');
+    expect(filterJob(profile, { ...offer, workMode: null }, now).eligible).toBe(
+      false,
+    );
+  },
+);
