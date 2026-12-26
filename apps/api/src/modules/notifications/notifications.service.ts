@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../../database/prisma.service';
+import { salarySelect } from '../jobs/salary';
 import { formatPreview } from './preview';
 
 @Injectable()
@@ -29,12 +30,13 @@ export class NotificationsService {
           resumeId: true,
           decision: {
             select: {
+              reasons: true,
               job: {
                 select: {
                   title: true,
                   company: true,
                   workMode: true,
-                  monthlySalaryUsd: true,
+                  ...salarySelect,
                   originalUrl: true,
                 },
               },
@@ -65,7 +67,11 @@ export class NotificationsService {
             jobId: match.jobId,
             matchId: match.id,
             channel: 'LOCAL',
-            text: formatPreview(match.decision.job, match.matches),
+            text: formatPreview(
+              match.decision.job,
+              match.matches,
+              match.decision.reasons,
+            ),
           },
         ],
         skipDuplicates: true,
