@@ -25,6 +25,7 @@ const periods = {
   HOUR: 'в час',
   DAY: 'в день',
   WEEK: 'в неделю',
+  FORTNIGHT: 'за две недели',
   MONTH: 'в месяц',
   YEAR: 'в год',
 };

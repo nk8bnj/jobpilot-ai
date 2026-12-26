@@ -83,6 +83,7 @@ enum SalaryPeriod {
   WEEK
   MONTH
   YEAR
+  FORTNIGHT
 }
 
 model Job {

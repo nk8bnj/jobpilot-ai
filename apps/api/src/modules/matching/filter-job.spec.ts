@@ -259,6 +259,7 @@ it.each([
   ['USD', 'HOUR', 'SALARY_PERIOD_UNSUPPORTED'],
   ['USD', 'DAY', 'SALARY_PERIOD_UNSUPPORTED'],
   ['USD', 'WEEK', 'SALARY_PERIOD_UNSUPPORTED'],
+  ['USD', 'FORTNIGHT', 'SALARY_PERIOD_UNSUPPORTED'],
 ] as const)(
   'does not guess a monthly value for %s per %s',
   (salaryCurrency, salaryPeriod, reason) => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Shared ISO 3166-1 alpha-2 snapshot from tzdata's iso3166.tab.
-const codes = new Set(
+export const countryCodes: ReadonlySet<string> = new Set(
   `AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI
 BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN
 CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK
@@ -15,6 +15,6 @@ TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI
 VN VU WF WS YE YT ZA ZM ZW`.split(/\s+/),
 );
 
-export const countryCode = z.string().refine((code) => codes.has(code), {
+export const countryCode = z.string().refine((code) => countryCodes.has(code), {
   message: 'Expected an ISO 3166-1 alpha-2 country code',
 });
