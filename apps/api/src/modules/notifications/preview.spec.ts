@@ -87,3 +87,9 @@ it('marks rounded annual estimates and preserves the exact original cap', () => 
     'до 17999.99 USD в год.\nЭквивалент: ≈ до 1500 USD в месяц.',
   );
 });
+
+it('shows fortnightly pay in its original units', () => {
+  expect(
+    formatPreview({ ...job, salaryPeriod: 'FORTNIGHT' }, ['React']),
+  ).toContain('1500 USD за две недели.');
+});

@@ -1,0 +1,1 @@
+ALTER TYPE "SalaryPeriod" ADD VALUE 'FORTNIGHT';
