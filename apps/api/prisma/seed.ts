@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
 import { CandidateService } from '../src/modules/candidate/candidate.service';
-import { demoOwnerId as id } from '../src/modules/candidate/demo-owner';
+import {
+  demoOwnerId as id,
+  demoSettings,
+} from '../src/modules/candidate/demo-owner';
 
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule, {
@@ -20,11 +23,7 @@ async function seed() {
     const { profile, resume } = await candidates.read(id);
     if (!profile && !resume) {
       await candidates.save(id, {
-        settings: {
-          skills: ['React', 'TypeScript'],
-          remoteOnly: true,
-          country: 'UA',
-        },
+        settings: demoSettings,
         resume:
           'Fictional frontend developer based in Ukraine. Built a dashboard using React and TypeScript.',
       });

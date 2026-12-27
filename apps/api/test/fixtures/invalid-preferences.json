@@ -1,0 +1,8 @@
+{
+  "country": "UA",
+  "remoteOnly": true,
+  "commercialExperienceMonths": -1,
+  "currentSkills": ["PRIVATE_SKILL"],
+  "directions": { "FRONTEND": "HIGH", "PRIVATE_KEY": "LOW" },
+  "PRIVATE_FIELD": "PRIVATE_VALUE"
+}
