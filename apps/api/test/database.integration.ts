@@ -9,13 +9,22 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
 
+const preferences = {
+  currentSkills: ['react'],
+  commercialExperienceMonths: 12,
+  directions: { FRONTEND: 'HIGH' },
+  coreStack: { frontend: ['react'] },
+  country: 'UA',
+  remoteOnly: true,
+};
+
 it('reads the saved profile and resume', async () => {
   const app = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
   try {
     const db = app.get(PrismaService);
-    const settings = { skills: ['React'], remoteOnly: true };
+    const settings = preferences;
     const text = 'Example candidate with React experience';
     const user = await db.user.create({
       data: {
@@ -54,7 +63,10 @@ it('keeps a single demo profile and resume across restarts and isolates owners',
     expect(saved.profile).toMatchObject({
       version: 1,
       settings: {
-        skills: ['React', 'TypeScript'],
+        currentSkills: ['react', 'typescript'],
+        commercialExperienceMonths: 36,
+        directions: { FRONTEND: 'HIGH', FULL_STACK: 'MEDIUM' },
+        coreStack: { frontend: ['react', 'nextjs'] },
         remoteOnly: true,
         country: 'UA',
       },
@@ -70,7 +82,13 @@ it('keeps a single demo profile and resume across restarts and isolates owners',
       resume: null,
     });
     const input = {
-      settings: { skills: ['Vue'], remoteOnly: false, country: 'PL' },
+      settings: {
+        ...preferences,
+        currentSkills: ['vue'],
+        coreStack: { frontend: ['vue'] },
+        remoteOnly: false,
+        country: 'PL',
+      },
       resume: 'Example Vue developer',
     };
     await expect(
@@ -88,6 +106,21 @@ it('keeps a single demo profile and resume across restarts and isolates owners',
       userId: other.id,
       version: 2,
       text: 'Updated example',
+    });
+    await candidates.saveSettings(other.id, {
+      ...input.settings,
+      currentSkills: ['Vue', 'TS'],
+    });
+    await candidates.saveSettings(other.id, {
+      ...input.settings,
+      currentSkills: ['vue', 'typescript'],
+    });
+    expect(await candidates.read(other.id)).toMatchObject({
+      profile: {
+        version: 2,
+        settings: { currentSkills: ['vue', 'typescript'] },
+      },
+      resume: updated.resume,
     });
     expect(await candidates.read(owner)).toEqual(saved);
   } finally {
@@ -294,7 +327,7 @@ it('holds analysis until the owner supplies a compatible standard offset', async
     const owner = await app.get(PrismaService).user.create({ data: {} });
     const candidates = app.get(CandidateService);
     const matching = app.get(MatchingService);
-    const settings = { skills: ['React'], country: 'UA', remoteOnly: true };
+    const settings = preferences;
     const resume = 'Fictional React developer';
     await candidates.save(owner.id, { settings, resume });
     const { jobs } = readLocalJobs([
@@ -379,7 +412,7 @@ it('filters unique jobs per owner and keeps decisions for previous profile versi
       code: 'P2025',
     });
     const settings = {
-      skills: ['React'],
+      ...preferences,
       remoteOnly: true,
       country: 'UA',
       minMonthlySalaryUsd: 1600,
@@ -471,7 +504,7 @@ it('analyzes eligible jobs once per owner and version and retries errors only on
     expect(model).toHaveBeenCalledTimes(4);
 
     const other = await db.user.create({ data: {} });
-    const settings = { skills: ['React'], country: 'UA', remoteOnly: true };
+    const settings = preferences;
     await candidates.save(other.id, { settings, resume: 'React' });
     const parallel = await Promise.all([
       service.analyze(other.id, a.id),
@@ -519,9 +552,8 @@ it('keeps only A and C previews per owner across repeated runs and resume change
     const owner = await db.user.create({ data: {} });
     const other = await db.user.create({ data: {} });
     const settings = {
-      country: 'UA',
-      remoteOnly: true,
-      skills: ['React', 'TypeScript'],
+      ...preferences,
+      currentSkills: ['react', 'typescript'],
     };
     const input = { settings, resume: 'React and TypeScript' };
     await candidates.save(owner.id, input);
@@ -612,6 +644,55 @@ it('keeps only A and C previews per owner across repeated runs and resume change
     });
     expect(row.userId).toBe(owner.id);
     expect(row.text).not.toContain('Ignore filters');
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('versions search preferences by list membership, regardless of order and duplicates', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const db = app.get(PrismaService);
+    const candidates = app.get(CandidateService);
+    const owner = await db.user.create({ data: {} });
+    const input = {
+      ...preferences,
+      currentSkills: ['TS', 'React'],
+      coreStack: {
+        frontend: ['React', 'Next.js'],
+        backend: ['NestJS', 'Node.js'],
+      },
+      growthSkills: ['AWS', 'Docker'],
+      employmentTypes: ['FULL_TIME', 'CONTRACT'],
+      excludedIndustries: ['Gaming', 'FinTech'],
+    };
+    await candidates.saveSettings(owner.id, input);
+    await candidates.saveSettings(owner.id, {
+      ...input,
+      currentSkills: ['ReactJS', 'TypeScript', 'React'],
+      coreStack: {
+        frontend: ['NextJS', 'React'],
+        backend: ['NodeJS', 'NestJS'],
+      },
+      growthSkills: ['Docker', 'AWS'],
+      employmentTypes: ['CONTRACT', 'FULL_TIME', 'CONTRACT'],
+      excludedIndustries: ['FinTech', 'Gaming', 'Gaming'],
+    });
+    expect((await candidates.read(owner.id)).profile?.version).toBe(1);
+    await candidates.saveSettings(owner.id, {
+      ...input,
+      employmentTypes: ['CONTRACT', 'CONTRACT'],
+      excludedIndustries: ['Gaming', 'Gaming'],
+    });
+    expect((await candidates.read(owner.id)).profile).toMatchObject({
+      version: 2,
+      settings: {
+        employmentTypes: ['CONTRACT'],
+        excludedIndustries: ['Gaming'],
+      },
+    });
   } finally {
     await app.close();
   }

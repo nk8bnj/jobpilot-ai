@@ -1,3 +1,4 @@
+import { CandidateService } from '../../src/modules/candidate/candidate.service';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Test } from '@nestjs/testing';
@@ -385,3 +386,49 @@ describe('Himalayas local pipeline', () => {
     }
   });
 });
+
+it('updates only demo search settings from a local file and ignores repeated input', async () => {
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  try {
+    const candidates = app.get(CandidateService);
+    const before = await candidates.read(demoOwnerId);
+    for (let i = 0; i < 2; i++)
+      await execute('pnpm', [
+        '--silent',
+        'profile:local',
+        'test/fixtures/preferences.json',
+      ]);
+    const after = await candidates.read(demoOwnerId);
+    expect(after.resume).toEqual(before.resume);
+    expect(after.profile).toMatchObject({
+      version: before.profile!.version + 1,
+      settings: { currentSkills: ['react', 'typescript', 'javascript'] },
+    });
+  } finally {
+    await app.close();
+  }
+}, 30000);
+
+it('explains invalid CLI preferences without printing values or unknown keys', async () => {
+  const result = execute('pnpm', [
+    '--silent',
+    'profile:local',
+    'test/fixtures/invalid-preferences.json',
+  ]);
+  await expect(result).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      'commercialExperienceMonths: expected a non-negative integer',
+    ),
+  });
+  await expect(result).rejects.toMatchObject({
+    stderr: expect.stringContaining(
+      'coreStack.frontend: Frontend stack required',
+    ),
+  });
+  await expect(result).rejects.toMatchObject({
+    stderr: expect.not.stringContaining('PRIVATE_'),
+  });
+}, 30000);

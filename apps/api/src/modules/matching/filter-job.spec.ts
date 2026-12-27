@@ -18,7 +18,10 @@ const hiddenPay = {
 };
 const now = new Date('2026-12-21T12:00:00Z');
 const profile = {
-  skills: ['React'],
+  currentSkills: ['react'],
+  commercialExperienceMonths: 12,
+  directions: { FRONTEND: 'HIGH' as const },
+  coreStack: { frontend: ['react'] },
   remoteOnly: true,
   country: 'UA',
   minMonthlySalaryUsd: 1500,
@@ -38,14 +41,18 @@ it('accepts the minimum and ignores salary thresholds when unset', () => {
     eligible: true,
     reasons: ['FILTERS_PASSED'],
   });
-  const legacy = profileSettingsSchema.parse({
-    skills: [],
+  const withoutMinimum = profileSettingsSchema.parse({
+    ...profile,
+    minMonthlySalaryUsd: undefined,
     remoteOnly: false,
     country: 'ua',
   });
   expect(
-    filterJob(legacy, { ...job, workMode: 'OFFICE', ...monthly(1, 1) }, now)
-      .eligible,
+    filterJob(
+      withoutMinimum,
+      { ...job, workMode: 'OFFICE', ...monthly(1, 1) },
+      now,
+    ).eligible,
   ).toBe(true);
 });
 
@@ -72,7 +79,7 @@ it('accepts a candidate from any listed country', () => {
   });
 });
 
-it('allows worldwide jobs without restrictions for a legacy profile', () => {
+it('allows worldwide jobs without offset restrictions', () => {
   expect(
     filterJob(
       profile,

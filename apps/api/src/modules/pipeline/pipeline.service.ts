@@ -19,9 +19,14 @@ export class PipelineService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async runLocal(ownerId: string, records: readonly unknown[]) {
+  private async readSettings(ownerId: string) {
     const { profile, resume } = await this.candidates.read(ownerId);
     if (!profile || !resume) throw new Error('Missing profile or resume');
+    return profileSettingsSchema.parse(profile.settings);
+  }
+
+  async runLocal(ownerId: string, records: readonly unknown[]) {
+    await this.readSettings(ownerId);
     const { jobs, rejected } = readLocalJobs(records);
     const { inserted, duplicates, jobIds } = await this.jobs.importJobs(jobs);
     return this.process(ownerId, jobIds, {
@@ -37,10 +42,8 @@ export class PipelineService {
     query: { q: string; country?: string; page?: number },
     request: typeof fetch = fetch,
   ) {
-    const { profile, resume } = await this.candidates.read(ownerId);
-    if (!profile || !resume) throw new Error('Missing profile or resume');
-    const country =
-      query.country ?? profileSettingsSchema.parse(profile.settings).country;
+    const settings = await this.readSettings(ownerId);
+    const country = query.country ?? settings.country;
     await this.jobs.assertHimalayasSchema();
     const removed = await this.jobs.removeHimalayas();
     const { jobs, rejected } = await searchHimalayas(

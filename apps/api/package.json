@@ -10,6 +10,7 @@
     "db:migrate": "prisma migrate deploy",
     "pipeline:himalayas": "ts-node src/himalayas-pipeline.ts",
     "pipeline:local": "ts-node src/local-pipeline.ts",
+    "profile:local": "ts-node src/local-profile.ts",
     "db:seed": "prisma db seed",
     "test:db": "sh test/database.sh && sh test/database.sh pipeline",
     "test": "jest --runInBand"
