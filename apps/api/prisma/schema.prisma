@@ -183,3 +183,12 @@ model Notification {
   @@unique([userId, jobId, channel])
   @@map("notifications")
 }
+
+model HimalayasClosure {
+  externalId      String   @id @map("external_id")
+  sourceUpdatedAt DateTime @map("source_updated_at") @db.Timestamptz(3)
+  retainUntil     DateTime @map("retain_until") @db.Timestamptz(3)
+
+  @@index([retainUntil])
+  @@map("himalayas_closures")
+}

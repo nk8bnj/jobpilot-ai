@@ -1,8 +1,10 @@
 import type { Job } from '../../../generated/prisma/client';
 import type { Salary } from '../jobs/salary';
 
-type PreviewJob = Salary &
-  Pick<Job, 'title' | 'company' | 'workMode' | 'originalUrl'>;
+type PreviewJob = Salary & { source?: string } & Pick<
+    Job,
+    'title' | 'company' | 'workMode' | 'originalUrl'
+  >;
 
 const modes = { REMOTE: 'удалённо', OFFICE: 'офис', HYBRID: 'гибрид' };
 
@@ -17,6 +19,9 @@ export function formatPreview(
     heading.join(' · '),
     `Совпадения: ${matches.join(', ')}.`,
     ...salaryLines(job, reasons),
+    ...(job.source === 'himalayas'
+      ? ['Himalayas · https://himalayas.app']
+      : []),
     job.originalUrl,
   ].join('\n');
 }

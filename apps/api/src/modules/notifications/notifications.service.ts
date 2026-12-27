@@ -33,6 +33,8 @@ export class NotificationsService {
               reasons: true,
               job: {
                 select: {
+                  source: true,
+                  expiresAt: true,
                   title: true,
                   company: true,
                   workMode: true,
@@ -44,7 +46,12 @@ export class NotificationsService {
           },
         },
       });
-      if (!match) return 'skipped';
+      if (
+        !match ||
+        (match.decision.job.expiresAt &&
+          match.decision.job.expiresAt <= new Date())
+      )
+        return 'skipped';
       const latest = {
         orderBy: { version: 'desc' },
         take: 1,
