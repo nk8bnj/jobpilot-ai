@@ -1,4 +1,5 @@
-import { searchHimalayas } from './client';
+import { checkHimalayasJob, searchHimalayas } from './client';
+
 const query = { q: 'C++ & DevOps', country: 'UA', page: 2 };
 it('fetches exactly one search page with only public filters', async () => {
   const request = jest.fn().mockResolvedValue(Response.json({ jobs: [null] }));
@@ -91,3 +92,57 @@ it('accepts exactly 5 MiB and cancels an oversized stream without Content-Length
   ).rejects.toThrow('Himalayas response exceeds 5 MiB');
   expect(cancel).toHaveBeenCalledTimes(1);
 });
+
+const savedVersion = new Date(1704067200000);
+const guid = 'https://himalayas.app/companies/example/jobs/engineer';
+it('checks a listing only on the fixed API origin and distinguishes closed from unavailable', async () => {
+  const request = jest
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        job: { guid, pubDate: 1704067200, expiryDate: 2051222400 },
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 410 }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockRejectedValueOnce(new Error('network'));
+  expect(
+    await checkHimalayasJob(
+      'https://example.org/companies/example/jobs/engineer',
+      savedVersion,
+      request,
+    ),
+  ).toEqual({ status: 'unavailable' });
+  expect(request).not.toHaveBeenCalled();
+  for (const expected of ['open', 'closed', 'unavailable', 'unavailable']) {
+    expect(await checkHimalayasJob(guid, savedVersion, request)).toMatchObject({
+      status: expected,
+    });
+  }
+  expect(String(request.mock.calls[0][0])).toBe(
+    'https://himalayas.app/jobs/api/companies/example/jobs/engineer',
+  );
+  request.mockResolvedValueOnce(
+    new Response(null, { status: 429, headers: { 'Retry-After': '120' } }),
+  );
+  await expect(
+    checkHimalayasJob(guid, savedVersion, request),
+  ).rejects.toMatchObject({
+    status: 429,
+    retryAfter: '120',
+  });
+});
+
+it.each([undefined, 1704067199, 1704067200000])(
+  'ignores unverifiable status versions (%p)',
+  async (pubDate) => {
+    const request = jest
+      .fn()
+      .mockResolvedValue(
+        Response.json({ job: { guid, pubDate, expiryDate: 1704067201 } }),
+      );
+    expect(await checkHimalayasJob(guid, savedVersion, request)).toEqual({
+      status: 'unavailable',
+    });
+  },
+);
